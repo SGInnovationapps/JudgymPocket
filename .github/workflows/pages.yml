@@ -1,0 +1,56 @@
+# 新 UI（next/、React + Astryx）をビルドし、現行アプリと一緒に GitHub Pages へ出す。
+#   現行アプリ: https://<owner>.github.io/JudgymPocket/        （ルートの index.html。ビルドなし）
+#   新 UI     : https://<owner>.github.io/JudgymPocket/next/   （next/ をビルドしたもの）
+#
+# ビルドの確認は push / PR のたびに行う。公開（deploy）は次の 2 つが揃ったときだけ動く:
+#   1. Settings → Pages → Source を「GitHub Actions」にする
+#   2. Settings → Secrets and variables → Actions → Variables に PAGES_FROM_ACTIONS = true を作る
+# それまでは従来どおり「main ブランチのルート」から公開され、このワークフローは公開に関与しない。
+name: Build and deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Assemble site (現行アプリ + dist/next)
+        run: |
+          mkdir -p site
+          cp index.html sw.js manifest.json icon.svg favicon.ico *.png site/
+          cp -r dist/next site/next
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.PAGES_FROM_ACTIONS == 'true'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

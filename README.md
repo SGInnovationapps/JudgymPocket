@@ -119,3 +119,20 @@ git push -u origin main
 なお、書き出し中に他のアプリへ切り替えるとブラウザが描画を止めるため、必ず画面を表示したままにすること。
 
 無劣化かつ短時間で処理したい場合は、iOS ネイティブの `AVMutableVideoComposition` に置き換えるのが本筋。減点データは `{ value, at, shot }`、難度データは `{ g, d, val, at }` の配列で保持しているので、そのまま移植できる。
+
+## 新しい UI（Astryx・移行中）
+
+画面を [Astryx](https://github.com/meta/astryx)（React 19 のデザインシステム）で作り直している。現行アプリ（ルートの `index.html`）はビルドなしのまま本番として残し、新しい UI は `next/` で作る。
+
+```bash
+npm install
+npm run dev      # 開発サーバー（next/ を表示）
+npm run build    # 型チェック + ビルド。結果は dist/next/
+```
+
+- AI エージェント向けの Astryx の使い方は `AGENTS.md` にある（`npx astryx init` が生成）。
+- テーマは `npx astryx theme add <slug>` で入れる。生成される `astryx-themes.js` は手で編集しない。
+- Astryx の各パッケージ（`@astryxdesign/*`）は同じバージョンに揃える。上げるときは `npx astryx upgrade --from <旧バージョン> --apply`。
+- 対応ブラウザは Safari 17 以上（メニューやツールチップの位置合わせまで完全に動くのは Safari 26 以上）。
+
+公開は `.github/workflows/pages.yml` で行う。push と PR のたびにビルドを確認し、`main` への push で「現行アプリ + `/next/` に新 UI」を Pages に出す。ただし公開は、Settings → Pages → Source を「GitHub Actions」にし、Actions の Variables に `PAGES_FROM_ACTIONS = true` を作ったときだけ動く。それまでは従来どおり main ブランチのルートから公開される。
